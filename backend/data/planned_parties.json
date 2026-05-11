@@ -1,0 +1,53 @@
+{
+  "assignedLocation": {
+    "id": "LOC001",
+    "name": "Avinashi Road Zone, Coimbatore",
+    "lat": 11.0209,
+    "lng": 77.0101,
+    "city": "Coimbatore",
+    "state": "Tamil Nadu",
+    "pincode": "641014",
+    "proximityRadius_km": 3.0
+  },
+  "parties": [
+    {
+      "id": "P001",
+      "name": "Party 1",
+      "shopName": "Sri Murugan Autos",
+      "contactPerson": "Murugan Selvaraj",
+      "phone": "+91-9876543210",
+      "address": "No. 45, Avinashi Road, Hope College, Coimbatore - 641014",
+      "lat": 11.0221,
+      "lng": 77.0094,
+      "type": "Automotive Dealer",
+      "scheduledVisit": "2026-05-12T10:00:00",
+      "status": "pending"
+    },
+    {
+      "id": "P002",
+      "name": "Party 2",
+      "shopName": "Kovai Lubes",
+      "contactPerson": "Arjun Krishnamoorthy",
+      "phone": "+91-9876543211",
+      "address": "No. 12, DB Road, RS Puram, Coimbatore - 641002",
+      "lat": 11.0069,
+      "lng": 77.0035,
+      "type": "Lubricants Distributor",
+      "scheduledVisit": "2026-05-12T12:00:00",
+      "status": "pending"
+    },
+    {
+      "id": "P003",
+      "name": "Party 3",
+      "shopName": "CBE Auto Parts",
+      "contactPerson": "Senthil Kumar",
+      "phone": "+91-9876543212",
+      "address": "No. 23, Airport Road, Peelamedu, Coimbatore - 641014",
+      "lat": 11.029,
+      "lng": 77.0268,
+      "type": "Automotive Dealer",
+      "scheduledVisit": "2026-05-12T14:30:00",
+      "status": "pending"
+    }
+  ]
+}

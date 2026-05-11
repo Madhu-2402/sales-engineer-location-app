@@ -1,0 +1,3 @@
+.cursor/
+backend/node_modules/
+backend/data/home_location.json

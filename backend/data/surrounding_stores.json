@@ -1,0 +1,91 @@
+{
+  "searchArea": {
+    "center": "Coimbatore",
+    "lat": 11.0209,
+    "lng": 77.0101,
+    "radius_km": 5,
+    "searchCriteria": ["automotive_store", "lubricants_store", "service_station"]
+  },
+  "stores": [
+    {
+      "id": "S001",
+      "name": "Coimbatore Auto Parts Center",
+      "type": "automotive_store",
+      "address": "No. 8, Race Course Road, Coimbatore - 641018",
+      "lat": 11.0025,
+      "lng": 76.9824,
+      "phone": "+91-9876543220",
+      "openHours": "9:00 AM - 7:00 PM"
+    },
+    {
+      "id": "S002",
+      "name": "Sree Lubricants",
+      "type": "lubricants_store",
+      "address": "No. 34, Trichy Road, Singanallur, Coimbatore - 641005",
+      "lat": 11.0005,
+      "lng": 77.028,
+      "phone": "+91-9876543221",
+      "openHours": "8:30 AM - 6:30 PM"
+    },
+    {
+      "id": "S003",
+      "name": "Ganesh Service Station",
+      "type": "service_station",
+      "address": "No. 56, Mettupalayam Road, Coimbatore - 641043",
+      "lat": 11.0485,
+      "lng": 76.9891,
+      "phone": "+91-9876543222",
+      "openHours": "Open 24 Hours"
+    },
+    {
+      "id": "S004",
+      "name": "CBE Motor Spares",
+      "type": "automotive_store",
+      "address": "No. 15, Sathy Road, Ganapathy, Coimbatore - 641006",
+      "lat": 11.0321,
+      "lng": 76.9901,
+      "phone": "+91-9876543223",
+      "openHours": "9:30 AM - 7:30 PM"
+    },
+    {
+      "id": "S005",
+      "name": "Kavitha Oil Distributors",
+      "type": "lubricants_store",
+      "address": "No. 7, Bharathi Park Road, Coimbatore - 641043",
+      "lat": 11.0115,
+      "lng": 76.9765,
+      "phone": "+91-9876543224",
+      "openHours": "9:00 AM - 6:00 PM"
+    },
+    {
+      "id": "S006",
+      "name": "City Service Station",
+      "type": "service_station",
+      "address": "No. 22, Avinashi Road, Coimbatore - 641014",
+      "lat": 11.0233,
+      "lng": 77.0055,
+      "phone": "+91-9876543225",
+      "openHours": "Open 24 Hours"
+    },
+    {
+      "id": "S007",
+      "name": "Pioneer Auto Garage",
+      "type": "automotive_store",
+      "address": "No. 3, New Scheme Road, RS Puram, Coimbatore - 641002",
+      "lat": 11.0045,
+      "lng": 77.001,
+      "phone": "+91-9876543226",
+      "openHours": "8:00 AM - 8:00 PM"
+    },
+    {
+      "id": "S008",
+      "name": "Vijay Lubricants Store",
+      "type": "lubricants_store",
+      "address": "No. 18, Nehru Street, Saibaba Colony, Coimbatore - 641011",
+      "lat": 11.0168,
+      "lng": 76.9828,
+      "phone": "+91-9876543227",
+      "openHours": "9:00 AM - 7:00 PM"
+    }
+  ]
+}

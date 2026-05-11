@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SalesPro</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+    /* ─── PERMISSION SCREEN ──────────────────────────────────────── */
+    #permScreen {
+      position: fixed; inset: 0; z-index: 3000;
+      background: #fff;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 32px 28px; text-align: center;
+    }
+    .loc-ping {
+      position: relative; width: 100px; height: 100px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 32px;
+    }
+    .loc-ping::before, .loc-ping::after {
+      content: ''; position: absolute; border-radius: 50%;
+      border: 2px solid #3b82f6; animation: ping 1.8s ease-out infinite;
+    }
+    .loc-ping::before { width: 70px;  height: 70px;  animation-delay: 0s; }
+    .loc-ping::after  { width: 100px; height: 100px; animation-delay: 0.5s; }
+    @keyframes ping {
+      0%   { opacity: 0.8; transform: scale(0.7); }
+      100% { opacity: 0;   transform: scale(1.15); }
+    }
+    .loc-core {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: #3b82f6;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(59,130,246,0.45); z-index: 1;
+    }
+    #stateDetecting, #stateFailed {
+      display: none; flex-direction: column; align-items: center; width: 100%;
+    }
+    #stateDetecting.show, #stateFailed.show { display: flex; }
+    .perm-title { font-size: 1.4rem; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .perm-sub   { font-size: 0.9rem; color: #64748b; line-height: 1.65; max-width: 290px; margin-bottom: 32px; }
+    .perm-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e2e8f0; border-top-color: #3b82f6;
+      border-radius: 50%; animation: spin 0.75s linear infinite; margin-bottom: 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .perm-btn {
+      width: 100%; max-width: 320px; padding: 15px; border-radius: 14px; border: none;
+      font-size: 1rem; font-weight: 700; cursor: pointer; margin-bottom: 12px;
+    }
+    .perm-blue    { background: #3b82f6; color: #fff; }
+    .perm-outline { background: #fff; color: #3b82f6; border: 1.5px solid #3b82f6 !important; }
+
+    /* ─── MAIN APP ───────────────────────────────────────────────── */
+    #mainApp { position: fixed; inset: 0; display: none; }
+    #map     { position: absolute; inset: 0; z-index: 1; }
+
+    /* ─── HEADER ─────────────────────────────────────────────────── */
+    .hdr { position: absolute; top: 0; left: 0; right: 0; z-index: 500; padding: 12px 14px; }
+    .hdr-card {
+      background: #fff; border-radius: 16px; padding: 12px 14px;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.12);
+    }
+    .hdr-text { flex: 1; min-width: 0; }
+    .hdr-greet { font-size: 0.67rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; }
+    .hdr-name  { font-size: 1.05rem; font-weight: 800; color: #0f172a;
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #f1f5f9; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; color: #475569; flex-shrink: 0;
+    }
+    .hdr-avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: #e2e8f0; border: 2px solid #cbd5e1;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; color: #64748b; flex-shrink: 0;
+    }
+
+    /* ─── TRIGGER BANNER ─────────────────────────────────────────── */
+    #trigBanner {
+      position: absolute; top: 86px; left: 12px; right: 12px; z-index: 510;
+      background: #16a34a; color: #fff; border-radius: 12px; padding: 10px 14px;
+      font-size: 0.84rem; font-weight: 600;
+      box-shadow: 0 3px 12px rgba(22,163,74,0.4);
+      display: none; align-items: center; gap: 8px;
+      animation: slideDown 0.3s ease;
+    }
+    @keyframes slideDown {
+      from { opacity:0; transform:translateY(-8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    /* ─── BOTTOM SHEET ───────────────────────────────────────────── */
+    .bsheet {
+      position: absolute; bottom: 58px; left: 0; right: 0; z-index: 500;
+      background: #fff; border-radius: 22px 22px 0 0;
+      box-shadow: 0 -3px 20px rgba(0,0,0,0.1);
+      overflow: hidden; transition: height 0.3s ease;
+    }
+    .bsheet.collapsed { height: 58px; }
+    .bsheet.expanded  { height: 52vh; }
+    .sheet-handle-row { display: flex; justify-content: center; padding: 10px 0 5px; cursor: pointer; }
+    .sheet-handle { width: 40px; height: 4px; background: #e2e8f0; border-radius: 2px; }
+    .tabs { display: flex; padding: 0 16px; border-bottom: 1.5px solid #f1f5f9; }
+    .tab {
+      flex: 1; padding: 7px 0; font-size: 0.83rem; font-weight: 600;
+      border: none; background: transparent; cursor: pointer;
+      color: #94a3b8; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px;
+    }
+    .tab.on { color: #2563eb; border-bottom-color: #2563eb; }
+    .panels { height: calc(52vh - 66px); overflow-y: auto; }
+
+    /* ─── LIST ITEMS ─────────────────────────────────────────────── */
+    .li {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 11px 14px; border-bottom: 1px solid #f8fafc; cursor: pointer;
+    }
+    .li:active { background: #f8fafc; }
+    .li-badge {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #1e3a5f; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.82rem; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+    }
+    .store-badge {
+      width: 32px; height: 32px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0; margin-top: 1px;
+    }
+    .li-name { font-size: 0.9rem; font-weight: 700; color: #0f172a; }
+    .li-sub  { font-size: 0.76rem; color: #64748b; margin-top: 1px; }
+    .li-addr { font-size: 0.76rem; color: #475569; margin-top: 2px; line-height: 1.35; }
+    .chips   { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+    .chip    { font-size: 0.7rem; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+    .chip-dist { background: #eff6ff; color: #1d4ed8; }
+    .chip-auto { background: #fef3c7; color: #92400e; }
+    .chip-lube { background: #dcfce7; color: #166534; }
+    .chip-svc  { background: #ede9fe; color: #5b21b6; }
+    .chip-time { background: #f1f5f9; color: #475569; }
+    .empty-msg { padding: 24px; text-align: center; color: #94a3b8; font-size: 0.85rem; }
+
+    /* ─── ROUTE PANEL (Google Maps style) ────────────────────────── */
+    #routePanel {
+      position: absolute; bottom: 58px; left: 0; right: 0; z-index: 600;
+      background: #fff; border-radius: 22px 22px 0 0;
+      box-shadow: 0 -4px 24px rgba(0,0,0,0.15);
+      display: none; flex-direction: column; max-height: 68vh; overflow: hidden;
+    }
+    .rp-top {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid #f1f5f9; flex-shrink: 0;
+    }
+    .rp-back {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #f1f5f9; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; color: #0f172a; flex-shrink: 0;
+    }
+    .rp-dest { flex: 1; min-width: 0; }
+    .rp-shop { font-size: 1rem; font-weight: 800; color: #0f172a; }
+    .rp-addr { font-size: 0.77rem; color: #64748b; margin-top: 2px;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rp-origin {
+      display: flex; gap: 8px; padding: 0 14px 10px;
+      border-bottom: 1px solid #f1f5f9; flex-shrink: 0;
+    }
+    .rp-origin-btn {
+      flex: 1; border: 1.5px solid #cbd5e1; background: #fff;
+      color: #334155; border-radius: 10px; padding: 8px 10px;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .rp-origin-btn.on {
+      border-color: #2563eb; background: #eff6ff; color: #1d4ed8;
+    }
+    /* Big distance + time */
+    .rp-summary {
+      display: flex; align-items: center; justify-content: center;
+      background: #f8fafc;
+      border-bottom: 1px solid #f1f5f9; padding: 14px 20px; flex-shrink: 0;
+    }
+    .rp-stat { text-align: center; flex: 1; }
+    .rp-val  { font-size: 1.7rem; font-weight: 900; color: #0f172a; line-height: 1; }
+    .rp-lbl  { font-size: 0.7rem; color: #94a3b8; margin-top: 4px;
+               text-transform: uppercase; letter-spacing: 0.06em; }
+    .rp-sep  { width: 1px; height: 40px; background: #e2e8f0; }
+    .rp-via  { font-size: 0.78rem; color: #64748b; padding: 8px 16px 0; flex-shrink: 0; }
+    /* Steps list */
+    .rp-steps-wrap { overflow-y: auto; flex: 1; }
+    .rp-steps-hdr  {
+      font-size: 0.7rem; font-weight: 700; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: 0.07em; padding: 10px 16px 4px;
+    }
+    .rp-step {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; border-bottom: 1px solid #f8fafc;
+    }
+    .rp-ico {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: #eff6ff; display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0; color: #1d4ed8;
+    }
+    .rp-ico.arrive { background: #fef2f2; color: #dc2626; }
+    .rp-ico.depart { background: #f0fdf4; color: #16a34a; }
+    .rp-ico.round  { background: #fefce8; color: #d97706; }
+    .rp-step-body  { flex: 1; min-width: 0; }
+    .rp-step-instr { font-size: 0.88rem; font-weight: 600; color: #0f172a; }
+    .rp-step-road  { font-size: 0.75rem; color: #64748b; margin-top: 1px; }
+    .rp-step-dist  { font-size: 0.78rem; font-weight: 600; color: #94a3b8; flex-shrink: 0; }
+    /* Loading / error */
+    .rp-loading {
+      padding: 28px; text-align: center; color: #64748b; font-size: 0.88rem; flex-shrink: 0;
+    }
+    .rp-spinner {
+      width: 28px; height: 28px; border: 3px solid #e2e8f0; border-top-color: #4285F4;
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 10px;
+    }
+    .rp-warn { padding: 12px 16px; color: #dc2626; font-size: 0.83rem; flex-shrink: 0; }
+    /* Google Maps button */
+    .rp-gmaps { padding: 12px 16px 16px; flex-shrink: 0; }
+    .rp-gmaps-btn {
+      width: 100%; padding: 13px; border-radius: 12px; border: none;
+      background: #4285F4; color: #fff;
+      font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .rp-gmaps-btn:hover { background: #2563eb; }
+
+    /* ─── BOTTOM NAV ─────────────────────────────────────────────── */
+    .bnav {
+      position: absolute; bottom: 0; left: 0; right: 0; z-index: 700;
+      height: 58px; background: #fff;
+      display: flex; align-items: center;
+      border-top: 1px solid #f1f5f9;
+      box-shadow: 0 -1px 8px rgba(0,0,0,0.07);
+    }
+    .nitem {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 3px; cursor: pointer; padding: 6px 0;
+      font-size: 0.62rem; font-weight: 600; color: #94a3b8;
+    }
+    .nitem.on { color: #2563eb; }
+    .nitem svg { width: 21px; height: 21px; }
+
+    /* ─── HOME MODAL ─────────────────────────────────────────────── */
+    #homeModal {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(15,23,42,0.45); display: none; align-items: flex-end;
+    }
+    .hm-card { background: #fff; border-radius: 24px 24px 0 0; padding: 24px 20px 36px; width: 100%; }
+    .hm-card h3 { font-size: 1rem; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .hm-sub     { font-size: 0.82rem; color: #64748b; margin-bottom: 16px; }
+    .hm-gps-btn {
+      width: 100%; padding: 11px; border-radius: 10px; margin-bottom: 12px;
+      background: #f0fdf4; color: #16a34a; border: 1.5px solid #bbf7d0;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+    }
+    .addr-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .ainput {
+      flex: 1; padding: 12px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px;
+      font-size: 0.88rem; outline: none; color: #0f172a;
+    }
+    .ainput:focus { border-color: #2563eb; }
+    .find-btn {
+      padding: 0 16px; border-radius: 12px;
+      background: #2563eb; color: #fff; border: none;
+      font-size: 0.85rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .geo-ok  { font-size: 0.79rem; color: #16a34a; margin-bottom: 10px; display: none; line-height: 1.4; }
+    .geo-err { font-size: 0.79rem; color: #dc2626; margin-bottom: 10px; display: none; }
+    .hm-btns { display: flex; gap: 8px; }
+    .hm-btn  { flex: 1; padding: 13px; border-radius: 12px; border: none; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+    .hm-primary { background: #2563eb; color: #fff; }
+    .hm-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+    .hm-cancel  { background: #f1f5f9; color: #64748b; }
+
+    /* ─── TOAST ──────────────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 10px 20px; border-radius: 22px;
+      font-size: 0.83rem; z-index: 9999; box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      white-space: nowrap; pointer-events: none; animation: fadeUp 0.25s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateX(-50%) translateY(8px); }
+      to   { opacity:1; transform:translateX(-50%) translateY(0); }
+    }
+    .leaflet-popup-content { font-size: 0.83rem; line-height: 1.55; min-width: 150px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ PERMISSION SCREEN (Swiggy-style auto GPS) ════════════════════ -->
+<div id="permScreen">
+  <div id="stateDetecting" class="show">
+    <div class="loc-ping">
+      <div class="loc-core">
+        <svg viewBox="0 0 24 24" fill="white" width="26" height="26">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+        </svg>
+      </div>
+    </div>
+    <h2 class="perm-title">Finding your location…</h2>
+    <p class="perm-sub">SalesPro needs your location to show assigned routes and nearby dealers</p>
+    <div class="perm-spinner"></div>
+  </div>
+  <div id="stateFailed">
+    <div style="width:72px;height:72px;border-radius:50%;background:#fef2f2;
+                display:flex;align-items:center;justify-content:center;margin-bottom:22px;">
+      <svg viewBox="0 0 24 24" fill="#dc2626" width="32" height="32">
+        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+      </svg>
+    </div>
+    <h2 class="perm-title">Location access needed</h2>
+    <p class="perm-sub" id="failReason">Please enable location in your browser settings and try again.</p>
+    <button class="perm-btn perm-blue"    onclick="retryGPS()">Try Again</button>
+    <button class="perm-btn perm-outline" onclick="skipToMap()">Continue without GPS</button>
+  </div>
+</div>
+
+<!-- ═══ MAIN APP ══════════════════════════════════════════════════════ -->
+<div id="mainApp">
+  <div id="map"></div>
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="hdr-card">
+      <div class="hdr-text">
+        <div class="hdr-greet" id="greetLabel">GOOD MORNING,</div>
+        <div class="hdr-name"  id="userName">Sales Engineer</div>
+      </div>
+      <button class="hdr-btn" onclick="openHomeModal()" title="Set Home">&#x2302;</button>
+      <button class="hdr-btn" onclick="recenterMap()"   title="My Location">&#x25CE;</button>
+      <div class="hdr-avatar">&#128100;</div>
+    </div>
+  </div>
+
+  <!-- Trigger banner -->
+  <div id="trigBanner">
+    <span>&#10003;</span>
+    <span id="trigMsg"></span>
+  </div>
+
+  <!-- Bottom sheet: parties / stores -->
+  <div class="bsheet collapsed" id="bsheet">
+    <div class="sheet-handle-row" onclick="toggleSheet()">
+      <div class="sheet-handle"></div>
+    </div>
+    <div class="tabs">
+      <button class="tab on" id="tab-parties" onclick="switchTab('parties')">
+        Planned Parties <span id="pcnt"></span>
+      </button>
+      <button class="tab" id="tab-stores" onclick="switchTab('stores')">
+        Nearby Stores <span id="scnt"></span>
+      </button>
+    </div>
+    <div class="panels">
+      <div id="panel-parties"></div>
+      <div id="panel-stores" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- Route panel -->
+  <div id="routePanel">
+    <div class="rp-top">
+      <button class="rp-back" onclick="closeRoute()">&#8592;</button>
+      <div class="rp-dest">
+        <div class="rp-shop" id="rpShop">—</div>
+        <div class="rp-addr" id="rpAddr">—</div>
+      </div>
+    </div>
+    <div class="rp-origin">
+      <button class="rp-origin-btn on" id="originCurrentBtn" onclick="setRouteOrigin('current')">From Current</button>
+      <button class="rp-origin-btn" id="originHomeBtn" onclick="setRouteOrigin('home')">From Home</button>
+    </div>
+    <div id="rpBody">
+      <div class="rp-loading"><div class="rp-spinner"></div>Calculating route…</div>
+    </div>
+    <div class="rp-gmaps">
+      <button class="rp-gmaps-btn" id="rpGmapsBtn">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="white">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/>
+        </svg>
+        Open in Google Maps
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom nav -->
+  <div class="bnav">
+    <div class="nitem" id="nav-home" onclick="switchNav('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+        <polyline points="9 22 9 12 15 12 15 22"/>
+      </svg>
+      Home
+    </div>
+    <div class="nitem on" id="nav-map" onclick="switchNav('map')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+        <line x1="8" y1="2" x2="8" y2="18"/>
+        <line x1="16" y1="6" x2="16" y2="22"/>
+      </svg>
+      Map
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HOME MODAL ════════════════════════════════════════════════════ -->
+<div id="homeModal" onclick="bgClose(event)">
+  <div class="hm-card">
+    <h3>Set Home Location</h3>
+    <p class="hm-sub">Enter your home address — coordinates are found automatically.</p>
+    <button class="hm-gps-btn" onclick="useGPSAsHome()">&#x2316;&nbsp; Use current GPS location</button>
+    <div class="addr-row">
+      <input class="ainput" id="addrInput" type="text"
+             placeholder="e.g. RS Puram, Coimbatore"
+             onkeydown="if(event.key==='Enter') findAddress()" />
+      <button class="find-btn" id="findBtn" onclick="findAddress()">Find</button>
+    </div>
+    <div class="geo-ok"  id="geoOk"></div>
+    <div class="geo-err" id="geoErr"></div>
+    <div class="hm-btns">
+      <button class="hm-btn hm-cancel"  onclick="closeHomeModal()">Cancel</button>
+      <button class="hm-btn hm-primary" id="saveBtn" onclick="confirmSave()" disabled>Save Home</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════ STATE ══════════════════════════════════════════════ */
+const API = '';
+let map, youMarker, homeMarker, assignedCircle, routeLayer;
+let partyMarkers = [], storeMarkers = [];
+let currentLat = null, currentLng = null;
+let pendingHomeLat = null, pendingHomeLng = null, pendingHomeAddr = null;
+let savedHome = null;
+let selectedRouteOrigin = 'current';
+let activeRoutePartyIndex = null;
+let sheetExpanded = false;
+let cachedParties = [], cachedStores = [];
+
+/* ═══════════════ GREETING ═══════════════════════════════════════════ */
+(function () {
+  const h = new Date().getHours();
+  document.getElementById('greetLabel').textContent =
+    h < 12 ? 'GOOD MORNING,' : h < 17 ? 'GOOD AFTERNOON,' : 'GOOD EVENING,';
+})();
+
+/* ═══════════════ AUTO GPS ON LOAD (Swiggy-style) ════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  if (!navigator.geolocation) { setFailed('Geolocation not supported in this browser.'); return; }
+  requestGPSLocation();
+});
+
+function requestGPSLocation() {
+  // Try high accuracy first, then gracefully retry with relaxed options.
+  navigator.geolocation.getCurrentPosition(
+    onGPSSuccess,
+    () => navigator.geolocation.getCurrentPosition(
+      onGPSSuccess,
+      onGPSFail,
+      { enableHighAccuracy: false, timeout: 22000, maximumAge: 30000 }
+    ),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+function onGPSSuccess(pos) {
+  currentLat = pos.coords.latitude;
+  currentLng = pos.coords.longitude;
+  showMainApp();
+  initMap(currentLat, currentLng, 14);
+  youMarker = L.marker([currentLat, currentLng], { icon: mkYou(), zIndexOffset: 1000 })
+    .addTo(map).bindPopup('<b>You are here</b>');
+  reverseGeocode(currentLat, currentLng);
+  loadAll();
+  loadHomeSaved();
+}
+
+function onGPSFail(err) {
+  const msg = { 1:'Location permission denied.', 2:'Location signal unavailable.', 3:'Location request timed out.' };
+  setFailed(msg[err.code] || 'Could not detect location.');
+}
+
+function setFailed(msg) {
+  document.getElementById('stateDetecting').className = '';
+  document.getElementById('stateFailed').className    = 'show';
+  document.getElementById('failReason').textContent   = msg;
+}
+
+function retryGPS() {
+  document.getElementById('stateDetecting').className = 'show';
+  document.getElementById('stateFailed').className    = '';
+  requestGPSLocation();
+}
+
+function skipToMap() {
+  showMainApp();
+  initMap(11.0209, 77.0101, 13);
+  loadAllNoGPS();
+  loadHomeSaved();
+}
+
+function showMainApp() {
+  document.getElementById('permScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display    = 'block';
+  setTimeout(() => { if (map) map.invalidateSize(); }, 120);
+}
+
+/* ═══════════════ MAP ════════════════════════════════════════════════ */
+function initMap(lat, lng, zoom) {
+  if (map) { map.setView([lat, lng], zoom); return; }
+  map = L.map('map', { zoomControl: false }).setView([lat, lng], zoom);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 19,
+  }).addTo(map);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+}
+
+function recenterMap() {
+  if (map && currentLat !== null) map.setView([currentLat, currentLng], 15);
+}
+
+/* ═══════════════ MARKERS ════════════════════════════════════════════ */
+function mkYou() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="position:relative;display:inline-block">
+      <div style="background:#3b82f6;color:#fff;padding:5px 12px;border-radius:12px;
+        font-size:13px;font-weight:800;white-space:nowrap;border:2.5px solid #fff;
+        box-shadow:0 3px 10px rgba(59,130,246,0.55)">You</div>
+      <div style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);
+        width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;
+        border-top:8px solid #3b82f6"></div>
+    </div>`,
+    iconSize: [60, 36], iconAnchor: [30, 44],
+  });
+}
+
+function mkParty(name) {
+  const lbl = name.length > 17 ? name.slice(0, 16) + '…' : name;
+  return L.divIcon({
+    className: '',
+    html: `<div style="text-align:center">
+      <div style="background:#fff;color:#0f172a;padding:4px 8px;border-radius:8px;
+        font-size:11px;font-weight:700;white-space:nowrap;
+        box-shadow:0 2px 8px rgba(0,0,0,0.18);border:1.5px solid #e2e8f0;
+        max-width:140px;overflow:hidden;text-overflow:ellipsis">${lbl}</div>
+      <svg width="22" height="30" viewBox="0 0 22 30">
+        <path d="M11 0C5 0 0 5 0 11c0 8 11 19 11 19s11-11 11-19C22 5 17 0 11 0z" fill="#dc2626"/>
+        <circle cx="11" cy="11" r="4.5" fill="white"/>
+      </svg>
+    </div>`,
+    iconSize: [150, 58], iconAnchor: [75, 58], popupAnchor: [0, -62],
+  });
+}
+
+function mkHome() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:#f59e0b;width:28px;height:28px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;font-size:14px;
+      box-shadow:0 2px 8px rgba(245,158,11,0.5);border:2.5px solid #fff">&#x2302;</div>`,
+    iconSize: [28, 28], iconAnchor: [14, 28],
+  });
+}
+
+const S_CLR  = { automotive_store:'#f59e0b', lubricants_store:'#10b981', service_station:'#8b5cf6' };
+const S_ICON = { automotive_store:'🔧', lubricants_store:'🛢', service_station:'⛽' };
+
+function mkStore(type) {
+  const c = S_CLR[type] || '#64748b', e = S_ICON[type] || '🏪';
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${c};width:26px;height:26px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;font-size:12px;
+      box-shadow:0 2px 6px rgba(0,0,0,0.22);border:2px solid #fff">${e}</div>`,
+    iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -15],
+  });
+}
+
+/* ═══════════════ LOAD DATA ══════════════════════════════════════════ */
+async function loadAll() {
+  if (currentLat === null) return;
+  try {
+    const [pxR, ptR, stR] = await Promise.all([
+      post('/api/location/check',   { lat: currentLat, lng: currentLng }),
+      post('/api/location/parties', { lat: currentLat, lng: currentLng }),
+      post('/api/location/stores',  { lat: currentLat, lng: currentLng }),
+    ]);
+    const [px, pt, st] = await Promise.all([pxR.json(), ptR.json(), stR.json()]);
+    const a = px.assignedLocation;
+    if (a) {
+      if (assignedCircle) assignedCircle.remove();
+      assignedCircle = L.circle([a.lat, a.lng], {
+        radius: a.proximityRadius_km * 1000, color: '#dc2626', weight: 2,
+        dashArray: '9 7', fillColor: '#dc2626', fillOpacity: 0.05,
+      }).addTo(map);
+    }
+    if (px.isNearAssignedLocation && px.triggerMessage) {
+      document.getElementById('trigMsg').textContent = px.triggerMessage;
+      document.getElementById('trigBanner').style.display = 'flex';
+    }
+    cachedParties = pt.parties || [];
+    cachedStores  = st.stores  || [];
+    renderParties(cachedParties); renderStores(cachedStores);
+    placePartyMarkers(cachedParties); placeStoreMarkers(cachedStores);
+    fitAll(a, cachedParties, cachedStores);
+  } catch (e) { console.error(e); }
+}
+
+async function loadAllNoGPS() {
+  const a = { lat: 11.0209, lng: 77.0101, proximityRadius_km: 3.0 };
+  if (assignedCircle) assignedCircle.remove();
+  assignedCircle = L.circle([a.lat, a.lng], {
+    radius: a.proximityRadius_km * 1000, color: '#dc2626', weight: 2,
+    dashArray: '9 7', fillColor: '#dc2626', fillOpacity: 0.05,
+  }).addTo(map);
+  try {
+    const [ptR, stR] = await Promise.all([
+      post('/api/location/parties', { lat: a.lat, lng: a.lng }),
+      post('/api/location/stores',  { lat: a.lat, lng: a.lng }),
+    ]);
+    const [pt, st] = await Promise.all([ptR.json(), stR.json()]);
+    cachedParties = pt.parties || []; cachedStores = st.stores || [];
+    renderParties(cachedParties); renderStores(cachedStores);
+    placePartyMarkers(cachedParties); placeStoreMarkers(cachedStores);
+    fitAll(a, cachedParties, cachedStores);
+  } catch (e) { console.error(e); }
+}
+
+function fitAll(assigned, parties, stores) {
+  const pts = [];
+  if (currentLat !== null) pts.push([currentLat, currentLng]);
+  if (assigned) pts.push([assigned.lat, assigned.lng]);
+  parties.forEach(p => pts.push([p.lat, p.lng]));
+  stores.forEach(s => pts.push([s.lat, s.lng]));
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [60, 60] });
+  else if (pts.length === 1) map.setView(pts[0], 14);
+}
+
+/* ═══════════════ PLACE MARKERS ══════════════════════════════════════ */
+function placePartyMarkers(parties) {
+  partyMarkers.forEach(m => m.remove());
+  partyMarkers = parties.map((p, i) =>
+    L.marker([p.lat, p.lng], { icon: mkParty(p.shopName) })
+      .addTo(map).on('click', () => openRoute(i))
+  );
+}
+
+function placeStoreMarkers(stores) {
+  storeMarkers.forEach(m => m.remove());
+  storeMarkers = stores.map(s =>
+    L.marker([s.lat, s.lng], { icon: mkStore(s.type) })
+      .addTo(map)
+      .bindPopup(`<b>${s.name}</b><br>${s.address}<br>
+        <small style="color:#64748b">${s.openHours}</small>
+        ${s.distanceFromUser_km !== undefined
+          ? `<br><b style="color:#2563eb">${s.distanceFromUser_km} km away</b>` : ''}`)
+  );
+}
+
+/* ═══════════════ BOTTOM SHEET ═══════════════════════════════════════ */
+function toggleSheet() {
+  sheetExpanded = !sheetExpanded;
+  document.getElementById('bsheet').className = 'bsheet ' + (sheetExpanded ? 'expanded' : 'collapsed');
+  if (map) setTimeout(() => map.invalidateSize(), 320);
+}
+
+function switchTab(tab) {
+  ['parties','stores'].forEach(t => {
+    document.getElementById('tab-'  + t).classList.toggle('on', t === tab);
+    document.getElementById('panel-' + t).style.display = t === tab ? 'block' : 'none';
+  });
+}
+
+/* ═══════════════ RENDER LISTS ═══════════════════════════════════════ */
+const TC = {'Automotive Dealer':'chip-auto','Lubricants Distributor':'chip-lube','Service Station':'chip-svc'};
+const TL = {'Automotive Dealer':'Automotive','Lubricants Distributor':'Lubricants','Service Station':'Service Stn'};
+const SC = {automotive_store:'chip-auto', lubricants_store:'chip-lube', service_station:'chip-svc'};
+const SL = {automotive_store:'Automotive', lubricants_store:'Lubricants', service_station:'Service Stn'};
+const SB = {automotive_store:'#fef3c7', lubricants_store:'#dcfce7', service_station:'#ede9fe'};
+
+function renderParties(parties) {
+  document.getElementById('pcnt').textContent = parties.length ? `(${parties.length})` : '';
+  const el = document.getElementById('panel-parties');
+  if (!parties.length) { el.innerHTML = '<p class="empty-msg">No parties found.</p>'; return; }
+  el.innerHTML = parties.map((p, i) => {
+    const t = p.scheduledVisit
+      ? new Date(p.scheduledVisit).toLocaleString('en-IN',
+          { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'short' })
+      : '';
+    return `<div class="li" onclick="openRoute(${i})">
+      <div class="li-badge">${i + 1}</div>
+      <div>
+        <div class="li-name">${p.shopName}</div>
+        <div class="li-sub">${p.contactPerson} · ${p.phone}</div>
+        <div class="li-addr">${p.address}</div>
+        <div class="chips">
+          <span class="chip ${TC[p.type]||'chip-dist'}">${TL[p.type]||p.type}</span>
+          ${p.distanceFromUser_km !== undefined
+            ? `<span class="chip chip-dist">${p.distanceFromUser_km} km</span>` : ''}
+          ${t ? `<span class="chip chip-time">&#128336; ${t}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStores(stores) {
+  document.getElementById('scnt').textContent = stores.length ? `(${stores.length})` : '';
+  const el = document.getElementById('panel-stores');
+  if (!stores.length) { el.innerHTML = '<p class="empty-msg">No stores found.</p>'; return; }
+  el.innerHTML = stores.map((s, i) =>
+    `<div class="li" onclick="focusStore(${i})">
+      <div class="store-badge" style="background:${SB[s.type]||'#f1f5f9'}">${S_ICON[s.type]||'🏪'}</div>
+      <div>
+        <div class="li-name">${s.name}</div>
+        <div class="li-addr">${s.address}</div>
+        <div class="chips">
+          <span class="chip ${SC[s.type]||'chip-dist'}">${SL[s.type]||s.type}</span>
+          ${s.distanceFromUser_km !== undefined
+            ? `<span class="chip chip-dist">${s.distanceFromUser_km} km</span>` : ''}
+          <span class="chip chip-time">${s.openHours}</span>
+        </div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function focusStore(i) {
+  if (!storeMarkers[i]) return;
+  map.setView(storeMarkers[i].getLatLng(), 16);
+  storeMarkers[i].openPopup();
+}
+
+/* ═══════════════ ROUTING ════════════════════════════════════════════ */
+async function openRoute(i) {
+  const party = cachedParties[i];
+  if (!party) return;
+  activeRoutePartyIndex = i;
+
+  document.getElementById('rpShop').textContent = party.shopName;
+  document.getElementById('rpAddr').textContent = party.address;
+  document.getElementById('rpBody').innerHTML =
+    `<div class="rp-loading"><div class="rp-spinner"></div>Calculating route…</div>`;
+  document.getElementById('routePanel').style.display = 'flex';
+
+  updateRouteOriginButtons();
+  if (selectedRouteOrigin === 'home' && !savedHome && currentLat !== null) {
+    selectedRouteOrigin = 'current';
+    updateRouteOriginButtons();
+  }
+  if (selectedRouteOrigin === 'current' && currentLat === null && savedHome) {
+    selectedRouteOrigin = 'home';
+    updateRouteOriginButtons();
+  }
+  const origin = getSelectedOrigin();
+  const gmOriginValue = origin
+    ? (selectedRouteOrigin === 'home' && origin.address
+      ? encodeURIComponent(origin.address)
+      : `${origin.lat},${origin.lng}`)
+    : null;
+  const gmDestinationValue = party.address
+    ? encodeURIComponent(party.address)
+    : `${party.lat},${party.lng}`;
+  const gmUrl = origin
+    ? `https://www.google.com/maps/dir/?api=1&origin=${gmOriginValue}&destination=${gmDestinationValue}&travelmode=driving`
+    : `https://www.google.com/maps/search/?api=1&query=${party.lat},${party.lng}`;
+  document.getElementById('rpGmapsBtn').onclick = () => window.open(gmUrl, '_blank', 'noopener,noreferrer');
+
+  map.setView([party.lat, party.lng], 14);
+
+  if (!origin) {
+    document.getElementById('rpBody').innerHTML =
+      `<div class="rp-warn">&#x26A0; Select current or save a home location for directions.</div>
+       <div style="padding:0 16px 12px;font-size:0.82rem;color:#475569">${party.address}</div>`;
+    return;
+  }
+
+  // Route API: live route (OSRM) + fallback handled on backend.
+  try {
+    const route = await post('/api/location/route', {
+      originLat: origin.lat,
+      originLng: origin.lng,
+      destinationLat: party.lat,
+      destinationLng: party.lng,
+    }).then(r => r.json());
+
+    const distKm = route.distance_km;
+    const timeStr = route.estimatedTravelText;
+    const via = route.source === 'osrm-live' ? 'Live road route' : 'Estimated route';
+
+    if (routeLayer) routeLayer.remove();
+    if (Array.isArray(route.polyline) && route.polyline.length > 1) {
+      routeLayer = L.polyline(route.polyline, {
+        color:'#4285F4', weight:6, opacity:0.88, lineCap:'round', lineJoin:'round',
+      }).addTo(map);
+      map.fitBounds(routeLayer.getBounds(), { padding: [70, 80] });
+    }
+
+    document.getElementById('rpBody').innerHTML = `
+      <div class="rp-summary">
+        <div class="rp-stat">
+          <div class="rp-val">${distKm} <span style="font-size:1rem;font-weight:600">km</span></div>
+          <div class="rp-lbl">Distance</div>
+        </div>
+        <div class="rp-sep"></div>
+        <div class="rp-stat">
+          <div class="rp-val">${timeStr}</div>
+          <div class="rp-lbl">Est. Time</div>
+        </div>
+      </div>
+      ${via ? `<div class="rp-via">${via}</div>` : ''}
+      <div class="rp-steps-wrap">
+        <div class="rp-steps-hdr">DIRECTIONS</div>
+        <div class="rp-step">
+          <div class="rp-ico depart">🚗</div>
+          <div class="rp-step-body">
+            <div class="rp-step-instr">Start from ${origin.label}</div>
+            <div class="rp-step-road">${party.address}</div>
+          </div>
+        </div>
+        <div class="rp-step">
+          <div class="rp-ico arrive">📍</div>
+          <div class="rp-step-body">
+            <div class="rp-step-instr">Tap "Open in Google Maps" for full turn-by-turn navigation</div>
+          </div>
+        </div>
+      </div>`;
+  } catch (_) {
+    if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+    const d = hvDist(origin.lat, origin.lng, party.lat, party.lng);
+    document.getElementById('rpBody').innerHTML = `
+      <div class="rp-summary">
+        <div class="rp-stat">
+          <div class="rp-val">~${d} <span style="font-size:1rem;font-weight:600">km</span></div>
+          <div class="rp-lbl">Direct dist.</div>
+        </div>
+        <div class="rp-sep"></div>
+        <div class="rp-stat">
+          <div class="rp-val">~${Math.round(d / 30 * 60)} <span style="font-size:1rem">min</span></div>
+          <div class="rp-lbl">Est. Time</div>
+        </div>
+      </div>
+      <div class="rp-warn">&#x26A0; Road route unavailable. Showing straight-line estimate.</div>`;
+  }
+}
+
+function getSelectedOrigin() {
+  if (selectedRouteOrigin === 'current' && currentLat !== null) {
+    return { lat: currentLat, lng: currentLng, label: 'Current location' };
+  }
+  if (selectedRouteOrigin === 'home' && savedHome) {
+    return {
+      lat: savedHome.lat,
+      lng: savedHome.lng,
+      label: savedHome.address || 'Home location',
+      address: savedHome.address || '',
+    };
+  }
+  return null;
+}
+
+function updateRouteOriginButtons() {
+  const cur = document.getElementById('originCurrentBtn');
+  const home = document.getElementById('originHomeBtn');
+  cur.classList.toggle('on', selectedRouteOrigin === 'current');
+  home.classList.toggle('on', selectedRouteOrigin === 'home');
+  cur.disabled = currentLat === null;
+  home.disabled = !savedHome;
+}
+
+function setRouteOrigin(origin) {
+  selectedRouteOrigin = origin;
+  updateRouteOriginButtons();
+  if (activeRoutePartyIndex !== null) openRoute(activeRoutePartyIndex);
+}
+
+function buildStep(step) {
+  const { html, cls } = stepIco(step);
+  const instr = stepInstr(step);
+  const dist  = step.distance > 0 ? fmtDist(step.distance) : '';
+  return `<div class="rp-step">
+    <div class="rp-ico ${cls}">${html}</div>
+    <div class="rp-step-body">
+      <div class="rp-step-instr">${instr}</div>
+      ${step.name && step.maneuver?.type !== 'arrive' && step.maneuver?.type !== 'depart'
+        ? `<div class="rp-step-road">${step.name}</div>` : ''}
+    </div>
+    ${dist ? `<div class="rp-step-dist">${dist}</div>` : ''}
+  </div>`;
+}
+
+function stepIco(step) {
+  const t = step.maneuver?.type || '', m = step.maneuver?.modifier || '';
+  if (t === 'arrive')                       return { html:'&#x1F4CD;', cls:'arrive' };
+  if (t === 'depart')                       return { html:'&#x1F697;', cls:'depart' };
+  if (t === 'roundabout' || t === 'rotary') return { html:'&#x21BA;',  cls:'round'  };
+  if (m === 'right')                        return { html:'&#x2192;',  cls:'' };
+  if (m === 'left')                         return { html:'&#x2190;',  cls:'' };
+  if (m === 'slight right')                 return { html:'&#x2197;',  cls:'' };
+  if (m === 'slight left')                  return { html:'&#x2196;',  cls:'' };
+  if (m === 'sharp right')                  return { html:'&#x21B1;',  cls:'' };
+  if (m === 'sharp left')                   return { html:'&#x21B0;',  cls:'' };
+  if (m === 'uturn')                        return { html:'&#x21A9;',  cls:'' };
+  return { html:'&#x2191;', cls:'' };
+}
+
+function stepInstr(step) {
+  const t = step.maneuver?.type || '', m = step.maneuver?.modifier || '', n = step.name || 'road';
+  if (t === 'arrive')         return 'Arrive at destination';
+  if (t === 'depart')         return `Start on ${n}`;
+  if (t === 'turn') {
+    if (m === 'right')        return `Turn right onto ${n}`;
+    if (m === 'left')         return `Turn left onto ${n}`;
+    if (m === 'slight right') return `Keep right onto ${n}`;
+    if (m === 'slight left')  return `Keep left onto ${n}`;
+    if (m === 'sharp right')  return `Sharp right onto ${n}`;
+    if (m === 'sharp left')   return `Sharp left onto ${n}`;
+    if (m === 'uturn')        return 'Make a U-turn';
+  }
+  if (t === 'merge')          return `Merge onto ${n}`;
+  if (t === 'fork')           return `Keep ${m} at the fork`;
+  if (t === 'roundabout')     return `Take the roundabout onto ${n}`;
+  if (t === 'continue')       return `Continue on ${n}`;
+  if (t === 'end of road')    return `Turn ${m} at end of road`;
+  return `Head on ${n}`;
+}
+
+function closeRoute() {
+  document.getElementById('routePanel').style.display = 'none';
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+  if (!sheetExpanded) toggleSheet();
+  if (map) setTimeout(() => { map.invalidateSize(); fitAll(null, cachedParties, cachedStores); }, 320);
+}
+
+/* ═══════════════ REVERSE GEOCODE ════════════════════════════════════ */
+async function reverseGeocode(lat, lng) {
+  try {
+    const d = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
+    ).then(r => r.json());
+    const a = d.address || {};
+    const n = a.suburb || a.city_district || a.town || a.city || '';
+    if (n) document.getElementById('userName').textContent = n;
+  } catch (_) {}
+}
+
+/* ═══════════════ HOME MODAL ═════════════════════════════════════════ */
+function openHomeModal() {
+  pendingHomeLat = pendingHomeLng = pendingHomeAddr = null;
+  document.getElementById('addrInput').value = '';
+  document.getElementById('geoOk').style.display  = 'none';
+  document.getElementById('geoErr').style.display = 'none';
+  document.getElementById('saveBtn').disabled = true;
+  document.getElementById('homeModal').style.display = 'flex';
+}
+function closeHomeModal() { document.getElementById('homeModal').style.display = 'none'; }
+function bgClose(e) { if (e.target === document.getElementById('homeModal')) closeHomeModal(); }
+
+async function findAddress() {
+  const addr = document.getElementById('addrInput').value.trim();
+  if (!addr) return;
+  const okEl = document.getElementById('geoOk'), errEl = document.getElementById('geoErr');
+  okEl.style.display = errEl.style.display = 'none';
+  document.getElementById('saveBtn').disabled = true;
+  document.getElementById('findBtn').textContent = '…';
+  try {
+    const data = await geocodeAddressWithFallback(addr);
+    document.getElementById('findBtn').textContent = 'Find';
+    if (!data.length) {
+      errEl.textContent = 'Address not found. Try shorter locality (e.g., Civil Aerodrome, Coimbatore) or use current GPS.';
+      errEl.style.display = 'block';
+      return;
+    }
+    pendingHomeLat = parseFloat(data[0].lat);
+    pendingHomeLng = parseFloat(data[0].lon);
+    // Preserve the exact user-typed home address for display and Google Maps origin.
+    pendingHomeAddr = addr;
+    okEl.textContent = '✓ ' + data[0].display_name.split(',').slice(0, 3).join(', ');
+    okEl.style.display = 'block';
+    document.getElementById('saveBtn').disabled = false;
+  } catch (_) {
+    document.getElementById('findBtn').textContent = 'Find';
+    errEl.textContent = 'Network error.'; errEl.style.display = 'block';
+  }
+}
+
+async function geocodeAddressWithFallback(rawAddress) {
+  const queries = [];
+  const parts = rawAddress.split(',').map(p => p.trim()).filter(Boolean);
+  queries.push(rawAddress);
+  if (parts.length > 2) queries.push(parts.slice(1).join(', '));
+  if (parts.length > 1) queries.push(parts.slice(-2).join(', '));
+  queries.push(`${rawAddress}, Tamil Nadu, India`);
+  if (parts.length > 0) queries.push(`${parts[parts.length - 1]}, India`);
+
+  for (const q of [...new Set(queries)]) {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=3`;
+    const results = await fetch(url, { headers: { Accept: 'application/json' } }).then(r => r.json());
+    if (Array.isArray(results) && results.length) return results;
+  }
+  return [];
+}
+
+function useGPSAsHome() {
+  const errEl = document.getElementById('geoErr');
+  if (currentLat === null) { errEl.textContent = 'GPS not available.'; errEl.style.display = 'block'; return; }
+  pendingHomeLat = currentLat; pendingHomeLng = currentLng; pendingHomeAddr = 'Current GPS location';
+  document.getElementById('geoOk').textContent = `✓ GPS: ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+  document.getElementById('geoOk').style.display = 'block';
+  errEl.style.display = 'none';
+  document.getElementById('saveBtn').disabled = false;
+}
+
+async function confirmSave() {
+  if (!pendingHomeLat) return;
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving…'; btn.disabled = true;
+  try {
+    const r = await post('/api/location/home',
+      { lat: pendingHomeLat, lng: pendingHomeLng, address: pendingHomeAddr });
+    if (!r.ok) throw new Error();
+    closeHomeModal();
+    if (homeMarker) homeMarker.remove();
+    homeMarker = L.marker([pendingHomeLat, pendingHomeLng], { icon: mkHome() })
+      .addTo(map).bindPopup(`<b>Home</b><br>${pendingHomeAddr}`);
+    savedHome = { lat: pendingHomeLat, lng: pendingHomeLng, address: pendingHomeAddr || '' };
+    selectedRouteOrigin = 'home';
+    updateRouteOriginButtons();
+    const dr = await fetch('/api/location/distance-from-home');
+    if (dr.ok) {
+      const dd = await dr.json();
+      showToast(`Home saved · ${dd.distance_km} km from assigned zone`);
+    } else { showToast('Home location saved.'); }
+    document.getElementById('userName').textContent =
+      (pendingHomeAddr || '').split(',')[0] || 'Sales Engineer';
+  } catch (_) { showToast('Could not save. Try again.'); }
+  finally { btn.textContent = 'Save Home'; btn.disabled = false; }
+}
+
+async function loadHomeSaved() {
+  try {
+    const r = await fetch('/api/location/home');
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d.home) return;
+    if (homeMarker) homeMarker.remove();
+    homeMarker = L.marker([d.home.lat, d.home.lng], { icon: mkHome() })
+      .addTo(map).bindPopup(`<b>Home</b><br>${d.home.address || ''}`);
+    savedHome = { lat: d.home.lat, lng: d.home.lng, address: d.home.address || '' };
+    selectedRouteOrigin = 'home';
+    updateRouteOriginButtons();
+    if (d.home.address)
+      document.getElementById('userName').textContent = d.home.address.split(',')[0];
+  } catch (_) {}
+}
+
+/* ═══════════════ BOTTOM NAV ═════════════════════════════════════════ */
+function switchNav(tab) {
+  document.querySelectorAll('.nitem').forEach(n => n.classList.remove('on'));
+  document.getElementById('nav-' + tab).classList.add('on');
+  if (tab === 'home') openHomeModal();
+  if (tab === 'map' && map) map.invalidateSize();
+}
+
+/* ═══════════════ HELPERS ════════════════════════════════════════════ */
+function fmtTime(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return r > 0 ? `${h}h ${r}m` : `${h}h`;
+}
+function fmtDist(m) {
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+}
+function hvDist(lat1, lng1, lat2, lng2) {
+  const R = 6371, r = d => d * Math.PI / 180;
+  const a = Math.sin(r(lat2-lat1)/2)**2 + Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(r(lng2-lng1)/2)**2;
+  return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
+}
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+function post(path, body) {
+  return fetch(API + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+</script>
+</body>
+</html>
